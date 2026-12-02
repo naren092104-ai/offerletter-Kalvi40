@@ -33,7 +33,7 @@ export function getApiUrl(path: string): string {
   if (!API_BASE) {
     if (import.meta.env.PROD) {
       throw new ApiError(
-        'The API backend is not configured. Set VITE_API_BASE_URL to the deployed Express API URL in Cloudflare Pages, then rebuild the frontend.',
+        'The API backend is not configured. Set VITE_API_BASE_URL to the deployed Cloudflare Worker API URL (or Express API URL) in Cloudflare Pages, then rebuild the frontend.',
         503,
       );
     }

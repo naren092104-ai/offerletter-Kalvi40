@@ -7,6 +7,7 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     root: path.resolve(__dirname, 'frontend'),
+    envDir: path.resolve(__dirname),
     publicDir: 'public',
     build: {
       outDir: path.resolve(__dirname, 'dist'),
