@@ -45,7 +45,7 @@ import {
   type Candidate,
   type CcRecipient,
   type SendHistoryRecord,
-} from '../src/types/kalvi40.ts';
+} from '../../frontend/src/types/kalvi40.ts';
 
 interface AuthRequest extends Request {
   admin?: AdminUser;

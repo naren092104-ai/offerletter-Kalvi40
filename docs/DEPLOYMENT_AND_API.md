@@ -3,10 +3,10 @@
 ## 1. Architecture Summary
 - **Frontend**: React + TypeScript + Vite + Tailwind CSS (deployable to **Cloudflare Pages**)
 - **Backend**:
-   - **Local / Container / Node Runtime**: Express API (`server.ts`) backed by the existing **Supabase PostgreSQL** project through the server-only client in `server/supabase.ts`. Candidate, admin, settings, template, campaign, send-history, and audit-log reads/writes go to Supabase. The local filesystem is used for generated PDFs and signature uploads; PDFs are also uploaded to Supabase Storage when configured.
+   - **Local / Container / Node Runtime**: Express API (`backend/server.ts`) backed by the existing **Supabase PostgreSQL** project through the server-only client in `backend/server/supabase.ts`. Candidate, admin, settings, template, campaign, send-history, and audit-log reads/writes go to Supabase. The local filesystem is used for generated PDFs and signature uploads; PDFs are also uploaded to Supabase Storage when configured.
    - **Authentication**: The current app uses the existing `public.admins` table (`password_hash` verified with bcrypt) and Express-issued JWTs. It does not use Supabase Auth; migrating to Supabase Auth would require provisioning/mapping users and changing session behavior, so the existing custom auth is preserved.
-   - **Legacy only**: `server/db.ts` and `server/routes.ts` contain the former SQLite implementation and are not mounted by `server.ts`. SQLite export scripts remain for archival/reference only; they are not part of active runtime data flow.
-   - **Cloudflare Workers**: `worker/index.ts` is an API stub and does not implement the complete login/dashboard API. The full API is the Express service started by `server.ts`.
+   - **Legacy only**: `backend/server/db.ts` and `backend/server/routes.ts` contain the former SQLite implementation and are not mounted by `backend/server.ts`. SQLite export scripts remain for archival/reference only; they are not part of active runtime data flow.
+   - **Cloudflare Workers**: `backend/worker/index.ts` is an API stub and does not implement the complete login/dashboard API. The full API is the Express service started by `backend/server.ts`.
 - **Email Delivery**: **Brevo Transactional Email API** (`https://api.brevo.com/v3/smtp/email`) or any compatible SMTP relay (`smtp-relay.brevo.com:587`).
 
 ---
@@ -24,7 +24,7 @@
 2. Add and verify your sending domain (`bumbleb.org.in` or `kalvi40.com`) under **Senders, Domains & Dedicated IPs**:
    - Configure SPF (`v=spf1 include:spf.brevo.com ~all`) and DKIM TXT records in your DNS provider (Cloudflare DNS).
 3. Generate an **API v3 Key** under **SMTP & API -> API Keys**.
-4. Enter the API key in **Settings -> Email Configuration** inside the Kalvi40 Admin Console (or set `BREVO_API_KEY` in `.env` / Wrangler secrets), then click **Test Connection**.
+4. Set `BREVO_API_KEY` as a backend-only environment variable in Render (or in the local backend environment), then use **Save & Test Brevo API** in Email Configuration. Do not put this key in a `VITE_*` variable or browser storage. When configured, the backend uses Brevo HTTPS delivery; SMTP remains a fallback when the key is absent.
 5. For batches larger than 300 candidates on the free tier, set **Rate Limit** conservatively and schedule batches across days, or upgrade Brevo Starter as needed.
 
 ---
@@ -39,9 +39,9 @@ Cloudflare Pages is a static frontend and cannot process `POST /api/auth/login`.
 4. Deploy and wait for the service health check at `/api/health` to pass. Copy the service's public base URL, such as `https://kalvi40-api.onrender.com`.
 
 ### B. Cloudflare Workers backend (Phase 1 local validation; not deployed)
-`worker/index.ts` now implements `GET /api/health` and `POST /api/auth/login` using the existing `public.admins` table, bcryptjs password comparison, and an HS256 JWT with the existing 12-hour expiry. It updates the same login timestamp and audit log as the Express route. CORS is restricted to `ALLOWED_ORIGIN` (configured to the Pages origin in `wrangler.worker.toml`).
+`backend/worker/index.ts` now implements `GET /api/health` and `POST /api/auth/login` using the existing `public.admins` table, bcryptjs password comparison, and an HS256 JWT with the existing 12-hour expiry. It updates the same login timestamp and audit log as the Express route. CORS is restricted to `ALLOWED_ORIGIN` (configured to the Pages origin in `wrangler.worker.toml`).
 
-**Compatibility result:** An initial Express-over-`httpServerHandler` smoke test failed before startup: Express 4 imports `body-parser`, whose `iconv-lite` dependency crashed in the Workers runtime (`require_streams(...) is not a function`). The Worker entry therefore uses native `fetch` handling for this phase instead of importing Express. The original complete Express API remains in `server/routes-supabase.ts` and is still used by `server.ts`; it has not been removed. The Worker stub's existing routes were not overwritten, but the complete route set is not yet ported in Phase 1.
+**Compatibility result:** An initial Express-over-`httpServerHandler` smoke test failed before startup: Express 4 imports `body-parser`, whose `iconv-lite` dependency crashed in the Workers runtime (`require_streams(...) is not a function`). The Worker entry therefore uses native `fetch` handling for this phase instead of importing Express. The original complete Express API remains in `backend/server/routes-supabase.ts` and is still used by `backend/server.ts`; it has not been removed. The Worker stub's existing routes were not overwritten, but the complete route set is not yet ported in Phase 1.
 
 For local checks, copy `.dev.vars.example` to `.dev.vars`, then enter your existing Supabase URL and server-only key plus a **new strong test JWT secret**. Keep `.dev.vars` untracked; never use the Supabase secret in frontend variables. With values configured, run `npm run dev:worker`, then check `GET http://127.0.0.1:8787/api/health`, a CORS `OPTIONS` request from `https://offerletter-kalvi40.pages.dev`, and `POST /api/auth/login` with an empty JSON object (expected HTTP 400). `npm run check:worker` runs Wrangler `--dry-run` only and does not deploy. A real successful login updates `last_login_at` and writes an activity log, so it was not attempted during this no-database-mutation compatibility check.
 

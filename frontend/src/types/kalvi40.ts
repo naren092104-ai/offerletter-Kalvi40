@@ -123,7 +123,7 @@ export interface CandidateVerificationResult {
 }
 
 export interface EmailConfigPublic {
-  email_provider: 'smtp';
+  email_provider: 'smtp' | 'brevo';
   sender_name: string;
   sender_email: string;
   reply_to: string;

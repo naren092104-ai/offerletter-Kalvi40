@@ -1,8 +1,52 @@
+import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { getSupabaseServerClient } from './supabase.ts';
 
 const settingCache = new Map<string, string>();
 const runtimeSecrets = new Map<string, string>();
 const secretSetting = /(?:pass(?:word)?|secret|api.?key|token|credential)/i;
+const DEFAULT_REPLY_TO = 'sankareswari@bumbleb.org.in';
+
+function credentialKey(): Buffer {
+  const configuredSecret = process.env.JWT_SECRET?.trim();
+  if (process.env.NODE_ENV === 'production' && !configuredSecret) {
+    throw new Error('JWT_SECRET must be configured in production before using SMTP credentials.');
+  }
+  const secret = configuredSecret || 'kalvi40-bumbleb-enterprise-secret-2026';
+  return Buffer.from(hkdfSync(
+    'sha256',
+    Buffer.from(secret),
+    Buffer.from('kalvi40-email-credentials-v1'),
+    Buffer.from('smtp-password-encryption'),
+    32,
+  ));
+}
+
+function encryptSmtpPassword(value: string): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', credentialKey(), iv);
+  const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final(), cipher.getAuthTag()]);
+  return `v1.${iv.toString('base64url')}.${ciphertext.toString('base64url')}`;
+}
+
+function decryptSmtpPassword(value: string): string {
+  const [version, ivText, ciphertextText] = value.split('.');
+  if (version !== 'v1' || !ivText || !ciphertextText) {
+    throw new Error('Stored SMTP credential has an unsupported format. Re-enter it in Email Configuration.');
+  }
+  const iv = Buffer.from(ivText, 'base64url');
+  const ciphertext = Buffer.from(ciphertextText, 'base64url');
+  if (iv.length !== 12 || ciphertext.length < 17) {
+    throw new Error('Stored SMTP credential is invalid. Re-enter it in Email Configuration.');
+  }
+  const decipher = createDecipheriv('aes-256-gcm', credentialKey(), iv);
+  decipher.setAuthTag(ciphertext.subarray(-16));
+  return Buffer.concat([decipher.update(ciphertext.subarray(0, -16)), decipher.final()]).toString('utf8');
+}
+
+function restoreSmtpPassword(rows: Array<{ key: string; value: string }>): void {
+  const encrypted = rows.find((row) => row.key === 'smtp_pass_encrypted')?.value;
+  if (encrypted) runtimeSecrets.set('smtp_pass', decryptSmtpPassword(encrypted));
+}
 
 export function requireSupabase() {
   const client = getSupabaseServerClient();
@@ -24,6 +68,7 @@ export async function refreshSupabaseSettings(): Promise<void> {
   for (const row of data ?? []) {
     if (!secretSetting.test(String(row.key))) settingCache.set(String(row.key), String(row.value ?? ''));
   }
+  restoreSmtpPassword(data ?? []);
 }
 
 export function cacheSupabaseSettings(rows: Array<{ key: string; value: string }>): void {
@@ -31,6 +76,7 @@ export function cacheSupabaseSettings(rows: Array<{ key: string; value: string }
   for (const row of rows) {
     if (!secretSetting.test(String(row.key))) settingCache.set(String(row.key), String(row.value ?? ''));
   }
+  restoreSmtpPassword(rows);
 }
 
 export function getSetting(key: string, fallback = ''): string {
@@ -44,6 +90,16 @@ export function setRuntimeSecret(key: string, value: string): void {
 
 export function getRuntimeSecret(key: string): string {
   return runtimeSecrets.get(key) ?? '';
+}
+
+export async function persistSmtpPassword(value: string): Promise<void> {
+  const { error } = await requireSupabase().from('system_settings').upsert({
+    key: 'smtp_pass_encrypted',
+    value: encryptSmtpPassword(value),
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'key' });
+  if (error) throw new Error(`Unable to store encrypted SMTP credential: ${error.message}`);
+  runtimeSecrets.set('smtp_pass', value);
 }
 
 export async function setSettings(values: Record<string, string>): Promise<void> {

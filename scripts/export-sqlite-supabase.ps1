@@ -7,7 +7,7 @@ Set-Location $root
 
 node --import tsx -e @'
 import fs from "node:fs";
-import { db } from "./server/db.ts";
+import { db } from "./backend/server/db.ts";
 
 const tables = ["admins", "candidates", "email_templates", "cc_recipients", "campaigns", "send_history", "activity_logs", "password_resets"];
 const snapshot = {};

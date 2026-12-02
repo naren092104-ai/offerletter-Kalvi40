@@ -14,7 +14,7 @@ import {
   normalizeSchoolName,
   renderTemplateString,
   sanitizeOfferFilename,
-} from '../src/types/kalvi40.ts';
+} from '../../frontend/src/types/kalvi40.ts';
 import { buildOfferLetterPdfBuffer, extractPdfText } from './pdf.ts';
 import { sendSmtpEmail, verifySmtpConnection, type SmtpConfig, type SmtpConnect, type SmtpPayload, type SmtpResult } from './smtp.ts';
 
@@ -24,7 +24,13 @@ export interface Env {
   SUPABASE_PUBLISHABLE_KEY: string;
   SUPABASE_SECRET_KEY?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_SECURE?: string;
+  SMTP_USER?: string;
   SMTP_PASS?: string;
+  SMTP_SENDER_EMAIL?: string;
+  SMTP_REPLY_TO?: string;
   APP_URL?: string;
   SUPABASE_STORAGE_BUCKET: string;
   ALLOWED_ORIGIN?: string;
@@ -442,9 +448,9 @@ async function decryptEmailCredential(value: string, secret: string): Promise<st
 }
 
 async function getSmtpConfig(settings: Map<string, string>, env: Env): Promise<SmtpConfig | null> {
-  const host = settings.get('smtp_host')?.trim() || 'smtp.gmail.com';
-  const username = settings.get('smtp_user')?.trim() || '';
-  const senderEmail = settings.get('sender_email')?.trim() || '';
+  const host = env.SMTP_HOST?.trim() || settings.get('smtp_host')?.trim() || 'smtp.gmail.com';
+  const username = env.SMTP_USER?.trim() || settings.get('smtp_user')?.trim() || 'sankareswari@bumbleb.org.in';
+  const senderEmail = env.SMTP_SENDER_EMAIL?.trim() || env.SMTP_USER?.trim() || settings.get('sender_email')?.trim() || 'sankareswari@bumbleb.org.in';
   const encryptedPassword = settings.get('smtp_pass_encrypted') || '';
   let password = env.SMTP_PASS?.trim() || '';
   if (!password && encryptedPassword) password = await decryptEmailCredential(encryptedPassword, env.JWT_SECRET?.trim() || '');
@@ -456,13 +462,15 @@ async function getSmtpConfig(settings: Map<string, string>, env: Env): Promise<S
   if (!verified && !legacyCompatible) return null;
   return {
     host,
-    port: Math.max(1, Math.min(65535, Number(settings.get('smtp_port') || 587) || 587)),
-    secure: settings.get('smtp_secure') === 'true',
+    port: Math.max(1, Math.min(65535, Number(env.SMTP_PORT || settings.get('smtp_port') || 587) || 587)),
+    secure: (env.SMTP_SECURE || settings.get('smtp_secure')) === 'true',
     username,
     password,
     senderName: settings.get('sender_name') || 'BumbleB Trust - Kalvi40',
     senderEmail,
-    replyTo: settings.get('reply_to') || senderEmail,
+    replyTo: settings.get('reply_to') && settings.get('reply_to') !== 'prem@bumbleb.org.in'
+      ? settings.get('reply_to')!
+      : env.SMTP_REPLY_TO || 'sankareswari@bumbleb.org.in',
   };
 }
 
@@ -535,9 +543,9 @@ function pdfResponse(bytes: Uint8Array, filename: string, disposition: 'inline' 
 
 function publicEmailConfig(settings: Map<string, string>, env: Env) {
   const passwordConfigured = Boolean(env.SMTP_PASS || settings.get('smtp_pass_encrypted'));
-  const host = settings.get('smtp_host') || 'smtp.gmail.com';
-  const username = settings.get('smtp_user') || '';
-  const senderEmail = settings.get('sender_email') || 'prem@bumbleb.org.in';
+  const host = env.SMTP_HOST || settings.get('smtp_host') || 'smtp.gmail.com';
+  const username = env.SMTP_USER || settings.get('smtp_user') || 'sankareswari@bumbleb.org.in';
+  const senderEmail = env.SMTP_SENDER_EMAIL || env.SMTP_USER || settings.get('sender_email') || 'sankareswari@bumbleb.org.in';
   const credentialsConfigured = Boolean(host && username && passwordConfigured && senderEmail);
   const verified = settings.get('smtp_verified') === 'true';
   const legacyCompatible = credentialsConfigured && !settings.has('smtp_verified');
@@ -545,12 +553,14 @@ function publicEmailConfig(settings: Map<string, string>, env: Env) {
     email_provider: 'smtp',
     sender_name: settings.get('sender_name') || 'BumbleB Trust - Kalvi40',
     sender_email: senderEmail,
-    reply_to: settings.get('reply_to') || senderEmail,
+    reply_to: settings.get('reply_to') && settings.get('reply_to') !== 'prem@bumbleb.org.in'
+      ? settings.get('reply_to')
+      : env.SMTP_REPLY_TO || 'sankareswari@bumbleb.org.in',
     smtp_host: host,
-    smtp_port: settings.get('smtp_port') || '587',
+    smtp_port: env.SMTP_PORT || settings.get('smtp_port') || '587',
     smtp_user: username,
     smtp_pass_set: passwordConfigured,
-    smtp_secure: settings.get('smtp_secure') === 'true',
+    smtp_secure: (env.SMTP_SECURE || settings.get('smtp_secure')) === 'true',
     rate_limit_per_minute: Math.max(1, Number(settings.get('rate_limit_per_minute') || 45) || 45),
     max_retries: Math.max(0, Number(settings.get('max_retries') || 3) || 3),
     provider_configured: verified || legacyCompatible,
@@ -561,7 +571,7 @@ function corsHeaders(origin?: string): Record<string, string> {
   return {
     ...(origin ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}),
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, Cache-Control',
     'Access-Control-Max-Age': '86400',
   };
 }
@@ -1350,7 +1360,7 @@ export default {
       const { error } = await supabase.from('candidates').delete().eq('id', candidateId);
       if (error) return jsonResponse({ error: error.message }, 503, origin);
       await recordAdminActivity(supabase, request, session, 'CANDIDATE_DELETED', 'candidate', `Deleted candidate ${candidate.candidate_name} (${candidate.email})`, candidateId);
-      return jsonResponse({ message: 'Candidate deleted successfully.' }, 200, origin);
+      return jsonResponse({ message: 'Candidate deleted.' }, 200, origin);
     }
 
     const generatePdfMatch = url.pathname.match(/^\/api\/candidates\/([0-9]+)\/generate-pdf$/);

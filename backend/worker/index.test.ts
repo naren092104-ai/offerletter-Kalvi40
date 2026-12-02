@@ -159,6 +159,20 @@ test('health endpoint is public', async () => {
   assert.equal((await response.json() as { runtime: string }).runtime, 'cloudflare-workers');
 });
 
+test('CORS preflight allows Cache-Control from the Pages origin', async () => {
+  const response = await worker.fetch(new Request('https://worker.example.test/api/templates/offer/preview-pdf', {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://offerletter-kalvi40.pages.dev',
+      'Access-Control-Request-Method': 'POST',
+      'Access-Control-Request-Headers': 'cache-control,content-type,authorization',
+    },
+  }), { ...env, ALLOWED_ORIGIN: 'https://offerletter-kalvi40.pages.dev' });
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get('Access-Control-Allow-Headers') || '', /cache-control/i);
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), 'https://offerletter-kalvi40.pages.dev');
+});
+
 test('existing administrator login returns the unchanged token/admin envelope', async () => {
   const response = await call('/api/auth/login', 'POST', undefined, { email: 'ADMIN@example.test', password: 'test-password' });
   assert.equal(response.status, 200);
@@ -307,6 +321,17 @@ test('read endpoints keep their response envelopes', async () => {
     const body = await response.json() as Record<string, unknown>;
     assert.ok(field in body, `${method} ${path} should return ${field}`);
   }
+});
+
+test('email configuration defaults to the new SMTP account without claiming a password is configured', async () => {
+  const response = await call('/api/settings/email', 'GET', adminToken);
+  assert.equal(response.status, 200);
+  const body = await response.json() as { config: { smtp_user: string; sender_email: string; reply_to: string; smtp_pass_set: boolean; provider_configured: boolean } };
+  assert.equal(body.config.smtp_user, 'sankareswari@bumbleb.org.in');
+  assert.equal(body.config.sender_email, 'sankareswari@bumbleb.org.in');
+  assert.equal(body.config.reply_to, 'sankareswari@bumbleb.org.in');
+  assert.equal(body.config.smtp_pass_set, false);
+  assert.equal(body.config.provider_configured, false);
 });
 
 test('email configuration stores submitted credentials encrypted and never returns them', async () => {

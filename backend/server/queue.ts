@@ -5,7 +5,7 @@ import { pdfStorageDir } from './storage.ts';
 import { sendTransactionalOfferEmail } from './emailService.ts';
 import { generateOfferLetterPdf } from './pdfGenerator.ts';
 import { verifyCandidateForSending } from './verification.ts';
-import type { Candidate, SendHistoryRecord } from '../src/types/kalvi40.ts';
+import type { Candidate, SendHistoryRecord } from '../../frontend/src/types/kalvi40.ts';
 
 let isProcessing = false;
 let queueTimer: NodeJS.Timeout | null = null;
@@ -29,7 +29,8 @@ async function updateCampaignCounters(campaignId: number | null): Promise<void> 
 }
 
 async function processSingleQueueItem(item: SendHistoryRecord & { body_rendered: string }): Promise<void> {
-  const maxRetries = Math.max(0, Number(getSetting('max_retries', '3')) || 3);
+  const configuredRetries = Number(getSetting('max_retries', '3'));
+  const maxRetries = Number.isFinite(configuredRetries) ? Math.max(0, configuredRetries) : 3;
   await updateHistory(item.id, { status: 'processing', attempts: item.attempts + 1 });
   const { data: row, error } = await requireSupabase().from('candidates').select('*').eq('id', item.candidate_id).maybeSingle();
   if (error) throw new Error(`Unable to load candidate for queued email: ${error.message}`);
@@ -70,8 +71,8 @@ async function processSingleQueueItem(item: SendHistoryRecord & { body_rendered:
 export async function processEmailQueue(): Promise<void> {
   if (isProcessing) return;
   isProcessing = true;
-  const supabase = requireSupabase();
   try {
+    const supabase = requireSupabase();
     const { error: recoverError } = await supabase.from('send_history').update({ status: 'pending', updated_at: new Date().toISOString() }).eq('status', 'processing');
     if (recoverError) throw new Error(`Unable to recover pending email queue: ${recoverError.message}`);
     while (true) {
@@ -82,7 +83,21 @@ export async function processEmailQueue(): Promise<void> {
         const { error: campaignError } = await supabase.from('campaigns').update({ status: 'processing' }).eq('id', item.campaign_id).eq('status', 'queued');
         if (campaignError) throw new Error(`Unable to update campaign queue state: ${campaignError.message}`);
       }
-      await processSingleQueueItem(item as SendHistoryRecord & { body_rendered: string });
+      try {
+        await processSingleQueueItem(item as SendHistoryRecord & { body_rendered: string });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unexpected queue processing error.';
+        console.error(`Email queue item ${item.id} failed before dispatch completed:`, message);
+        await updateHistory(item.id, { status: 'failed', delivery_status: 'failed', error_message: message });
+        await updateCampaignCounters(item.campaign_id);
+        await logActivity({
+          adminEmail: 'queue-worker',
+          action: 'EMAIL_FAILED',
+          entityType: 'send_history',
+          entityId: item.id,
+          details: `Queue processing failed for ${item.candidate_email} (Batch ${item.batch_code}): ${message}`,
+        });
+      }
       const ratePerMin = Math.max(1, Number(getSetting('rate_limit_per_minute', '45')) || 45);
       await sleep(Math.max(250, Math.floor(60000 / ratePerMin)));
     }

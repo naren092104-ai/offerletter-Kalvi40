@@ -125,6 +125,9 @@ function Kalvi40Shell() {
           {activePage === 'logs' && <ActivityLogsPage />}
           {activePage === 'settings' && <GeneralSettingsPage />}
           {activePage === 'user-management' && <UserManagementPage currentAdmin={admin} />}
+          {activePage === 'profile' && (
+            <AdminProfilePage admin={admin} onAdminUpdated={setAdmin} onLogout={handleLogout} />
+          )}
         </main>
       </div>
     </div>

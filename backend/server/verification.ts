@@ -17,7 +17,7 @@ import {
   type CandidateVerificationResult,
   type EmailTemplate,
   type VerificationCheckItem,
-} from '../src/types/kalvi40.ts';
+} from '../../frontend/src/types/kalvi40.ts';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UNRESOLVED_PLACEHOLDER_REGEX = /\{\{[^}]+\}\}/g;

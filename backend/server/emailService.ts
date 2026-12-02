@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
 import { getSetting, getRuntimeSecret } from './store.ts';
-import type { EmailConfigPublic } from '../src/types/kalvi40.ts';
+import type { EmailConfigPublic } from '../../frontend/src/types/kalvi40.ts';
 
 export interface SendEmailPayload {
   toEmail: string;
@@ -14,11 +14,21 @@ export interface SendEmailPayload {
 
 export interface SendEmailResult {
   success: boolean;
-  provider: 'smtp' | 'unconfigured';
+  provider: 'smtp' | 'brevo' | 'unconfigured';
   messageId: string | null;
   deliveryStatus: 'accepted' | 'failed';
   errorMessage: string | null;
   retryable: boolean;
+}
+
+const DEFAULT_SMTP_EMAIL = 'sankareswari@bumbleb.org.in';
+const DEFAULT_REPLY_TO_EMAIL = 'sankareswari@bumbleb.org.in';
+const LEGACY_REPLY_TO_EMAIL = 'prem@bumbleb.org.in';
+
+function getReplyToEmail(): string {
+  const configured = getSetting('reply_to', '').trim();
+  if (configured && configured !== LEGACY_REPLY_TO_EMAIL) return configured;
+  return (process.env.SMTP_REPLY_TO || DEFAULT_REPLY_TO_EMAIL).trim();
 }
 
 function escapeHtml(str: string): string {
@@ -60,24 +70,33 @@ export function isValidSmtpHost(host: string): boolean {
 }
 
 export function isProviderConfigured(): boolean {
+  if (process.env.BREVO_API_KEY?.trim()) return Boolean(getSenderEmail());
   const host = (getSetting('smtp_host', '') || process.env.SMTP_HOST || 'smtp.gmail.com').trim();
-  const user = (getSetting('smtp_user', '') || process.env.SMTP_USER || '').trim();
+  const user = (getSetting('smtp_user', '') || process.env.SMTP_USER || DEFAULT_SMTP_EMAIL).trim();
   const pass = (getRuntimeSecret('smtp_pass') || process.env.SMTP_PASS || '').trim();
-  const sender = (getSetting('sender_email', '') || process.env.SMTP_SENDER_EMAIL || process.env.SMTP_USER || '').trim();
+  const sender = (getSetting('sender_email', '') || process.env.SMTP_SENDER_EMAIL || process.env.SMTP_USER || DEFAULT_SMTP_EMAIL).trim();
   return Boolean(isValidSmtpHost(host) && user && pass && sender);
+}
+
+function getSenderEmail(): string {
+  return (getSetting('sender_email', '') || process.env.SMTP_SENDER_EMAIL || process.env.SMTP_USER || DEFAULT_SMTP_EMAIL).trim();
+}
+
+function getSenderName(): string {
+  return getSetting('sender_name', '') || process.env.SMTP_SENDER_NAME || 'BumbleB Trust - Kalvi40';
 }
 
 export function getPublicEmailConfig(): EmailConfigPublic {
   const smtpPass = getRuntimeSecret('smtp_pass') || process.env.SMTP_PASS || '';
 
   return {
-    email_provider: 'smtp',
-    sender_name: getSetting('sender_name', '') || process.env.SMTP_SENDER_NAME || 'BumbleB Trust - Kalvi40',
-    sender_email: getSetting('sender_email', '') || process.env.SMTP_SENDER_EMAIL || process.env.SMTP_USER || 'prem@bumbleb.org.in',
-    reply_to: getSetting('reply_to', '') || process.env.SMTP_SENDER_EMAIL || process.env.SMTP_USER || 'prem@bumbleb.org.in',
+    email_provider: process.env.BREVO_API_KEY?.trim() ? 'brevo' : 'smtp',
+    sender_name: getSenderName(),
+    sender_email: getSenderEmail(),
+    reply_to: getReplyToEmail(),
     smtp_host: getSetting('smtp_host', '') || process.env.SMTP_HOST || 'smtp.gmail.com',
     smtp_port: getSetting('smtp_port', '') || process.env.SMTP_PORT || '587',
-    smtp_user: getSetting('smtp_user', '') || process.env.SMTP_USER || '',
+    smtp_user: getSetting('smtp_user', '') || process.env.SMTP_USER || DEFAULT_SMTP_EMAIL,
     smtp_pass_set: Boolean(smtpPass),
     smtp_secure: (getSetting('smtp_secure', '') || process.env.SMTP_SECURE || 'false') === 'true',
     rate_limit_per_minute: Math.max(1, Number(getSetting('rate_limit_per_minute', '45')) || 45),
@@ -92,11 +111,27 @@ export async function verifyEmailProviderConnection(): Promise<{
   accountInfo?: string;
   error?: string;
 }> {
-  const host = getSetting('smtp_host', '').trim();
-  const port = Number(getSetting('smtp_port', '587')) || 587;
-  const user = getSetting('smtp_user', '').trim();
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim();
+  if (brevoApiKey) {
+    try {
+      const response = await fetch('https://api.brevo.com/v3/account', {
+        headers: { accept: 'application/json', 'api-key': brevoApiKey },
+      });
+      if (!response.ok) {
+        const detail = await response.text();
+        return { ok: false, provider: 'brevo', error: `Brevo API check failed (${response.status}): ${detail.slice(0, 300)}` };
+      }
+      return { ok: true, provider: 'brevo', accountInfo: 'Brevo API key verified.' };
+    } catch (err) {
+      return { ok: false, provider: 'brevo', error: err instanceof Error ? err.message : 'Brevo API connection failed.' };
+    }
+  }
+
+  const host = (getSetting('smtp_host', '') || process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+  const port = Number(getSetting('smtp_port', '') || process.env.SMTP_PORT || '587') || 587;
+  const user = (getSetting('smtp_user', '') || process.env.SMTP_USER || DEFAULT_SMTP_EMAIL).trim();
   const pass = normalizeSmtpPassword(host, getRuntimeSecret('smtp_pass') || process.env.SMTP_PASS || '');
-  const secure = getSetting('smtp_secure', 'false') === 'true';
+  const secure = (getSetting('smtp_secure', '') || process.env.SMTP_SECURE || 'false') === 'true';
 
   if (!host || !user || !pass) {
     return {
@@ -137,9 +172,10 @@ export async function verifyEmailProviderConnection(): Promise<{
 }
 
 export async function sendTransactionalOfferEmail(payload: SendEmailPayload): Promise<SendEmailResult> {
-  const senderEmail = getSetting('sender_email', '').trim();
-  const senderName = getSetting('sender_name', 'BumbleB Trust - Kalvi40').trim();
-  const replyTo = getSetting('reply_to', senderEmail).trim();
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim();
+  const senderEmail = getSenderEmail();
+  const senderName = getSenderName();
+  const replyTo = getReplyToEmail();
 
   // Deduplicate and sanitize CCs; strictly exclude candidate email from CC
   const cleanCc = Array.from(
@@ -150,11 +186,74 @@ export async function sendTransactionalOfferEmail(payload: SendEmailPayload): Pr
     )
   );
 
-  const host = getSetting('smtp_host', '').trim();
-  const port = Number(getSetting('smtp_port', '587')) || 587;
-  const user = getSetting('smtp_user', '').trim();
+  if (brevoApiKey) {
+    if (!senderEmail) {
+      return {
+        success: false,
+        provider: 'brevo',
+        messageId: null,
+        deliveryStatus: 'failed',
+        errorMessage: 'A verified sender email address is required for Brevo delivery.',
+        retryable: false,
+      };
+    }
+    try {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'api-key': brevoApiKey,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: senderName, email: senderEmail },
+          to: [{ email: payload.toEmail.trim(), name: payload.toName }],
+          ...(cleanCc.length ? { cc: cleanCc.map((email) => ({ email })) } : {}),
+          ...(replyTo ? { replyTo: { email: replyTo } } : {}),
+          subject: payload.subject,
+          textContent: payload.bodyText,
+          htmlContent: textToCleanEmailHtml(payload.bodyText),
+          attachment: [{ name: payload.attachmentFilename, content: payload.attachmentBuffer.toString('base64') }],
+        }),
+      });
+      const responseBody = await response.json().catch(() => ({})) as { message?: string; code?: string; messageId?: string };
+      if (!response.ok) {
+        const errorMessage = responseBody.message || responseBody.code || `Brevo rejected the email (${response.status}).`;
+        return {
+          success: false,
+          provider: 'brevo',
+          messageId: null,
+          deliveryStatus: 'failed',
+          errorMessage,
+          retryable: response.status === 429 || response.status >= 500,
+        };
+      }
+      return {
+        success: true,
+        provider: 'brevo',
+        messageId: responseBody.messageId || null,
+        deliveryStatus: 'accepted',
+        errorMessage: null,
+        retryable: false,
+      };
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Brevo email delivery failed.';
+      return {
+        success: false,
+        provider: 'brevo',
+        messageId: null,
+        deliveryStatus: 'failed',
+        errorMessage,
+        retryable: /timeout|ECONNRESET|ETIMEDOUT|fetch failed/i.test(errorMessage),
+      };
+    }
+  }
+
+  const host = (getSetting('smtp_host', '') || process.env.SMTP_HOST || 'smtp.gmail.com').trim();
+  const port = Number(getSetting('smtp_port', '') || process.env.SMTP_PORT || '587') || 587;
+  const user = (getSetting('smtp_user', '') || process.env.SMTP_USER || DEFAULT_SMTP_EMAIL).trim();
   const pass = normalizeSmtpPassword(host, getRuntimeSecret('smtp_pass') || process.env.SMTP_PASS || '');
-  const secure = getSetting('smtp_secure', 'false') === 'true';
+  const secure = (getSetting('smtp_secure', '') || process.env.SMTP_SECURE || 'false') === 'true';
 
   if (!host || !user || !pass || !senderEmail) {
     return {

@@ -5,13 +5,13 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import * as XLSX from 'xlsx';
-import { requireSupabase, getSetting, setSettings, setRuntimeSecret, cacheSupabaseSettings, logActivity, normalizeCandidate, normalizeCcRecipient, normalizeCampaign } from './store.ts';
+import { requireSupabase, getSetting, setSettings, persistSmtpPassword, cacheSupabaseSettings, logActivity, normalizeCandidate, normalizeCcRecipient, normalizeCampaign } from './store.ts';
 import { pdfStorageDir, uploadsStorageDir } from './storage.ts';
 import { getPublicEmailConfig, isProviderConfigured, isValidSmtpHost, normalizeSmtpPassword, sendTransactionalOfferEmail, verifyEmailProviderConnection } from './emailService.ts';
 import { buildOfferLetterPdfBuffer, generateOfferLetterPdf, getFounderSignatureInfo, getOfferLetterTemplate } from './pdfGenerator.ts';
 import { triggerQueueWorker } from './queue.ts';
 import { getMasterTemplate, verifyCandidateForSending } from './verification.ts';
-import { DEFAULT_MASTER_BODY, DEFAULT_MASTER_SUBJECT, DEFAULT_OFFER_LETTER_TEMPLATE, formatDateDDMMYYYY, normalizeSchoolName, renderTemplateString, sanitizeOfferFilename, type AdminUser, type Candidate } from '../src/types/kalvi40.ts';
+import { DEFAULT_MASTER_BODY, DEFAULT_MASTER_SUBJECT, DEFAULT_OFFER_LETTER_TEMPLATE, formatDateDDMMYYYY, normalizeSchoolName, renderTemplateString, sanitizeOfferFilename, type AdminUser, type Candidate } from '../../frontend/src/types/kalvi40.ts';
 
 interface AuthRequest extends Request { admin?: AdminUser; }
 function getJwtSecret(): string {
@@ -350,7 +350,9 @@ export function createApiRouter(): express.Router {
     if (body.smtp_secure !== undefined) values.smtp_secure = body.smtp_secure ? 'true' : 'false';
     if (body.rate_limit_per_minute !== undefined) values.rate_limit_per_minute = String(Math.max(1, Math.min(300, Number(body.rate_limit_per_minute) || 45)));
     if (body.max_retries !== undefined) values.max_retries = String(Math.max(0, Math.min(5, Number(body.max_retries) || 3)));
-    if (typeof body.smtp_pass === 'string' && body.smtp_pass.trim() && !body.smtp_pass.includes('••••')) setRuntimeSecret('smtp_pass', normalizeSmtpPassword(host, body.smtp_pass));
+    if (typeof body.smtp_pass === 'string' && body.smtp_pass.trim() && !body.smtp_pass.includes('••••')) {
+      await persistSmtpPassword(normalizeSmtpPassword(host, body.smtp_pass));
+    }
     await saveSettings(values);
     await recordActivity(req, 'EMAIL_CONFIG_UPDATED', 'settings', `Updated SMTP configuration (${getSetting('smtp_host')}:${getSetting('smtp_port')}, sender: ${getSetting('sender_email')})`);
     res.json({ config: getPublicEmailConfig() });

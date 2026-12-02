@@ -174,10 +174,10 @@ export function EmailCampaignsPage({ initialSelectedIds = [], onNavigate }: Emai
     });
   }, [candidates, districtFilter, search]);
 
-  async function runVerificationAndPrepare() {
+  async function runVerificationAndPrepare(): Promise<boolean> {
     if (selectedIds.length === 0) {
       toast({ title: 'No candidates selected', description: 'Select at least one candidate to verify.', variant: 'warning' });
-      return;
+      return false;
     }
     setVerifying(true);
     try {
@@ -200,8 +200,10 @@ export function EmailCampaignsPage({ initialSelectedIds = [], onNavigate }: Emai
         description: `${res.validCount} valid, ${res.invalidCount} invalid/blocked.`,
         variant: res.invalidCount === 0 ? 'success' : 'warning',
       });
+      return true;
     } catch (err) {
       toast({ title: 'Verification failed', description: err instanceof Error ? err.message : 'Error', variant: 'error' });
+      return false;
     } finally {
       setVerifying(false);
     }
@@ -212,9 +214,7 @@ export function EmailCampaignsPage({ initialSelectedIds = [], onNavigate }: Emai
       toast({ title: 'No candidates selected', description: 'Select candidates first.', variant: 'warning' });
       return;
     }
-    if (!verificationSummary) {
-      await runVerificationAndPrepare();
-    }
+    if (!verificationSummary && !(await runVerificationAndPrepare())) return;
     setConfirmOpen(true);
   }
 
@@ -335,21 +335,30 @@ export function EmailCampaignsPage({ initialSelectedIds = [], onNavigate }: Emai
             <div className="flex items-center gap-2 text-xs">
               <button
                 type="button"
-                onClick={() => setSelectedIds(candidates.filter((c) => c.last_send_status !== 'sent').map((c) => c.id))}
+                onClick={() => {
+                  setVerificationSummary(null);
+                  setSelectedIds(candidates.filter((c) => c.last_send_status !== 'sent').map((c) => c.id));
+                }}
                 className="px-2.5 py-1.5 border border-slate-300 rounded-md hover:bg-slate-50"
               >
                 Select Unsent
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedIds(filteredCandidates.map((c) => c.id))}
+                onClick={() => {
+                  setVerificationSummary(null);
+                  setSelectedIds(filteredCandidates.map((c) => c.id));
+                }}
                 className="px-2.5 py-1.5 border border-slate-300 rounded-md hover:bg-slate-50"
               >
                 Select All Filtered
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedIds([])}
+                onClick={() => {
+                  setVerificationSummary(null);
+                  setSelectedIds([]);
+                }}
                 className="px-2.5 py-1.5 border border-slate-300 rounded-md hover:bg-slate-50"
               >
                 Clear

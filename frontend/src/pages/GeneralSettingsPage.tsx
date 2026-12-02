@@ -178,7 +178,7 @@ export function GeneralSettingsPage() {
           </div>
           <div className="p-3.5 border border-slate-200 rounded-lg bg-[#F7F8FA]">
             <div className="font-semibold text-[#10243A]">Cloudflare Workers Queue</div>
-            <div className="text-slate-600 mt-1">Configured in /worker/index.ts & /wrangler.toml</div>
+            <div className="text-slate-600 mt-1">Configured in backend/worker/index.ts & wrangler.worker.toml</div>
           </div>
         </div>
       </div>

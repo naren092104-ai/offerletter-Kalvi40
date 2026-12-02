@@ -4,14 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
-    "start": "tsx server.ts",
+    "dev": "tsx backend/server.ts",
+    "start": "tsx backend/server.ts",
     "build": "vite build",
     "deploy:pages:preview": "npm run build && npx wrangler pages deploy dist --project-name offerletter-kalvi40 --branch mime-fix-preview",
     "deploy:worker": "npx wrangler deploy --config wrangler.worker.toml",
     "dev:worker": "npx wrangler dev --config wrangler.worker.toml",
     "check:worker": "npx wrangler deploy --config wrangler.worker.toml --dry-run",
-    "test:worker": "tsx --test worker/index.test.ts worker/smtp.test.ts",
+    "test:worker": "tsx --test backend/worker/index.test.ts backend/worker/smtp.test.ts",
+    "test:email": "tsx --test backend/server/emailService.test.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"

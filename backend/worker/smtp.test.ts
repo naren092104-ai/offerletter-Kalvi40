@@ -56,6 +56,7 @@ test('SMTP dispatch performs auth, sends MIME attachment, and deduplicates candi
   assert.equal(result.success, true);
   assert.equal(result.deliveryStatus, 'accepted');
   assert.ok(writes.some((write) => write.startsWith('MAIL FROM:<sender@example.test>')));
+  assert.ok(writes.some((write) => write.includes('Reply-To: reply@example.test')));
   assert.equal(writes.filter((write) => write.startsWith('RCPT TO:<cc@example.test>')).length, 1);
   assert.ok(writes.some((write) => write.includes('Content-Type: application/pdf')));
 });

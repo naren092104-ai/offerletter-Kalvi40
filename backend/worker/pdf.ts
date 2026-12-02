@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from 'pdf-lib';
-import { formatDateDDMMYYYY, normalizeSchoolName, sanitizeOfferFilename, type OfferLetterTemplate } from '../src/types/kalvi40.ts';
+import { formatDateDDMMYYYY, normalizeSchoolName, sanitizeOfferFilename, type OfferLetterTemplate } from '../../frontend/src/types/kalvi40.ts';
 
 const ink = rgb(0.11, 0.14, 0.2);
 const navy = rgb(0.063, 0.141, 0.227);

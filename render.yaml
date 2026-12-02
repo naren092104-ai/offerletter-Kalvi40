@@ -28,5 +28,7 @@ services:
         sync: false
       - key: SMTP_SENDER_EMAIL
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
       - key: SUPABASE_STORAGE_BUCKET
         value: offer-letters

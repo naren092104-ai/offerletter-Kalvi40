@@ -2,7 +2,7 @@
 
 ## Scope and compatibility findings
 
-The active backend is `server/routes-supabase.ts`, mounted by `server/app.ts`; the SQLite implementation in `server/routes.ts` is legacy and is not part of this migration. Keep the existing Supabase schema, rows, administrator records, custom HS256 JWT claims/12-hour expiry, endpoint paths, and JSON contracts. Do not run migrations or deploy as part of this plan.
+The active backend is `backend/server/routes-supabase.ts`, mounted by `backend/server/app.ts`; the SQLite implementation in `backend/server/routes.ts` is legacy and is not part of this migration. Keep the existing Supabase schema, rows, administrator records, custom HS256 JWT claims/12-hour expiry, endpoint paths, and JSON contracts. Do not run migrations or deploy as part of this plan.
 
 Node/server dependencies and Worker treatment:
 
@@ -10,7 +10,7 @@ Node/server dependencies and Worker treatment:
 - `node:fs`, `node:path`, local PDF/signature directories: unsuitable for durable Worker storage. Replace files with the existing private Supabase Storage bucket; use safe object keys and authenticated downloads. Bundle static artwork/font data or load it from durable storage.
 - `nodemailer` and ordinary Node SMTP sockets: do not work as a direct drop-in Worker email transport. Use an HTTP email provider (Brevo is already documented) and store its API credential only as a Worker secret. Existing SMTP settings/passwords cannot be reused as an HTTP API key.
 - `node:sqlite`: not Worker-compatible and belongs only to the legacy backend.
-- `jsonwebtoken`/`node:crypto`: avoid importing Node JWT code; retain compatible HS256 semantics with Web Crypto (already used in `worker/index.ts`). `crypto.randomBytes` needs a Web Crypto equivalent.
+- `jsonwebtoken`/`node:crypto`: avoid importing Node JWT code; retain compatible HS256 semantics with Web Crypto (already used in `backend/worker/index.ts`). `crypto.randomBytes` needs a Web Crypto equivalent.
 - `pdf-lib`: usable with `Uint8Array` in Workers, but remove filesystem dependencies and use Storage. `pdfjs-dist` text extraction must be verified in the Worker runtime before adopting it; otherwise select a Worker-compatible parser or revise verification without weakening checks.
 - `bcryptjs`: pure JavaScript and can be bundled, but test its CPU/runtime cost under Worker limits before retaining it for login/password updates.
 - `xlsx`: pure JavaScript but large and memory-intensive; test the import/export paths against Worker bundle, memory, and CPU limits before porting.
@@ -74,4 +74,4 @@ Every protected endpoint must verify the application's JWT first, then use a ser
 
 ## Current status
 
-Phase 0 and the Phase 1 read-route subset plus candidate detail/create handlers are implemented locally in `worker/index.ts`; they are not deployed. `npm run lint`, `npm run check:worker`, and `npm run test:worker` pass for the implemented subset. Remaining mutations, PDF/storage, email, queue, and exhaustive per-route tests are incomplete. No migrated endpoint is described as production-complete until its endpoint test passes and the approved deployment is verified.
+Phase 0 and the Phase 1 read-route subset plus candidate detail/create handlers are implemented locally in `backend/worker/index.ts`; they are not deployed. `npm run lint` and `npm run check:worker` pass for the implemented subset; the current Worker test suite has one delete-response assertion mismatch. Remaining mutations, PDF/storage, email, queue, and exhaustive per-route tests are incomplete. No migrated endpoint is described as production-complete until its endpoint test passes and the approved deployment is verified.

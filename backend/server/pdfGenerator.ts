@@ -14,7 +14,7 @@ import {
   type Candidate,
   type FounderSignatureInfo,
   type OfferLetterTemplate,
-} from '../src/types/kalvi40.ts';
+} from '../../frontend/src/types/kalvi40.ts';
 
 interface TextSegment {
   text: string;
@@ -303,7 +303,7 @@ async function drawFooter(params: {
 
   // Compact official letter footer: emblem on the lower-left and links on the lower-right.
   // Reconstructed footer: circular Kalvi40 logo at the exact lower-left position.
-  const emblemPath = path.resolve(process.cwd(), 'public/assets/aistudio/unnamed_4b5dc694.png');
+  const emblemPath = path.resolve(process.cwd(), 'frontend/public/assets/aistudio/unnamed_4b5dc694.png');
   if (fs.existsSync(emblemPath)) {
     const emblemBytes = fs.readFileSync(emblemPath);
     const emblemImg = await pdfDoc.embedPng(emblemBytes);
@@ -427,7 +427,7 @@ export async function buildOfferLetterPdfBuffer(
   // =========================================================================
   // EXACT UPLOADED LETTERHEAD IMAGE
   // =========================================================================
-  const headerPath = path.resolve(process.cwd(), 'public/assets/Header-Final.png');
+  const headerPath = path.resolve(process.cwd(), 'frontend/public/assets/Header-Final.png');
   if (fs.existsSync(headerPath)) {
     const headerBytes = fs.readFileSync(headerPath);
     const headerImage = await pdfDoc.embedPng(headerBytes);

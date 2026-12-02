@@ -1,5 +1,5 @@
 name = "kalvi40-offer-worker"
-main = "worker/index.ts"
+main = "backend/worker/index.ts"
 compatibility_date = "2026-11-24"
 compatibility_flags = ["nodejs_compat"]
 
@@ -7,6 +7,11 @@ compatibility_flags = ["nodejs_compat"]
 SUPABASE_STORAGE_BUCKET = "offer-letters"
 ALLOWED_ORIGIN = "https://offerletter-kalvi40.pages.dev"
 APP_URL = "https://offerletter-kalvi40.pages.dev"
+SMTP_HOST = "smtp.gmail.com"
+SMTP_PORT = "587"
+SMTP_SECURE = "false"
+SMTP_USER = "sankareswari@bumbleb.org.in"
+SMTP_SENDER_EMAIL = "sankareswari@bumbleb.org.in"
 
 # Create this queue in the Cloudflare account before deploying:
 # `npx wrangler queues create kalvi40-email-queue`

@@ -6,7 +6,7 @@ import {
   DEFAULT_MASTER_BODY,
   DEFAULT_MASTER_SUBJECT,
   DEFAULT_OFFER_LETTER_TEMPLATE,
-} from '../src/types/kalvi40.ts';
+} from '../../frontend/src/types/kalvi40.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const PDF_DIR = path.join(DATA_DIR, 'pdfs');
@@ -262,7 +262,7 @@ export function seedInitialData(): void {
     email_provider: 'smtp',
     sender_name: process.env.SMTP_SENDER_NAME || 'BumbleB Trust - Kalvi40',
     sender_email: process.env.SMTP_SENDER_EMAIL || process.env.SMTP_USER || 'prem@bumbleb.org.in',
-    reply_to: process.env.SMTP_SENDER_EMAIL || process.env.SMTP_USER || 'prem@bumbleb.org.in',
+    reply_to: process.env.SMTP_REPLY_TO || 'sankareswari@bumbleb.org.in',
     smtp_host: process.env.SMTP_HOST || 'smtp.gmail.com',
     smtp_port: process.env.SMTP_PORT || '587',
     smtp_user: process.env.SMTP_USER || '',
