@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import bcrypt from 'bcryptjs';
 import worker, { signAdminToken, type Env } from './index.ts';
+import { formatDateDDMMYYYY } from '../../frontend/src/types/kalvi40.ts';
 
 const jwtSecret = 'test-only-secret-that-is-never-used-outside-tests';
 const originalFetch = globalThis.fetch;
@@ -225,6 +226,11 @@ test('candidate detail includes last send status', async () => {
 test('candidate creation validates fields and writes the expected response', async () => {
   const invalid = await call('/api/candidates', 'POST', adminToken, { candidate_name: 'Incomplete' });
   assert.equal(invalid.status, 400);
+  const invalidDate = await call('/api/candidates', 'POST', adminToken, {
+    candidate_name: 'Invalid Date Candidate', school_name: 'School', location: 'Town', district: 'District',
+    phone: '5550100', email: 'invalid-date@example.test', joining_date: 'Candidate Name',
+  });
+  assert.equal(invalidDate.status, 400);
   const response = await call('/api/candidates', 'POST', adminToken, {
     candidate_name: 'New Candidate', school_name: 'New School', location: 'New Town', district: 'New District',
     phone: '5550101', email: 'new@example.test', joining_date: '02.01.2026',
@@ -269,6 +275,13 @@ test('bulk import validates rows and returns imported/skipped counts', async () 
   assert.equal(body.importedCount, 1);
   assert.equal(body.skippedCount, 1);
   assert.equal(body.importedIds.length, 1);
+});
+
+test('date normalization rejects labels and impossible calendar dates', () => {
+  assert.equal(formatDateDDMMYYYY('Candidate Name'), '');
+  assert.equal(formatDateDDMMYYYY('31.02.2026'), '');
+  assert.equal(formatDateDDMMYYYY('21.10.2026'), '21.10.2026');
+  assert.equal(formatDateDDMMYYYY('2026-10-21'), '21.10.2026');
 });
 
 test('PDF generation persists bytes to private Storage and updates candidate metadata', async () => {

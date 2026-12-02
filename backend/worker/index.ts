@@ -1316,6 +1316,15 @@ export default {
           email: String(raw?.email || '').trim().toLowerCase(),
           joining_date: formatDateDDMMYYYY(String(raw?.joining_date || '').trim()),
         };
+        if (!candidate.joining_date) {
+          skipped.push({
+            email: candidate.email || '(blank)',
+            reason: String(raw?.joining_date || '').trim()
+              ? 'Invalid joining date. Use a valid date such as 21.10.2026.'
+              : 'Missing required fields',
+          });
+          continue;
+        }
         if (!candidate.candidate_name || !candidate.school_name || !candidate.location || !candidate.district || !candidate.phone || !candidate.email || !candidate.joining_date) {
           skipped.push({ email: candidate.email || '(blank)', reason: 'Missing required fields' });
           continue;

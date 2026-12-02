@@ -13,6 +13,7 @@
     "check:worker": "npx wrangler deploy --config wrangler.worker.toml --dry-run",
     "test:worker": "tsx --test backend/worker/index.test.ts backend/worker/smtp.test.ts",
     "test:email": "tsx --test backend/server/emailService.test.ts",
+    "test:import-mapping": "tsx --test frontend/src/lib/bulkImportMapping.test.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"

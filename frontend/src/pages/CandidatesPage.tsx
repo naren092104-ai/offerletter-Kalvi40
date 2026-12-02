@@ -18,7 +18,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { DeliveryStatusText, PdfStatusText } from '../components/ui/StatusText';
 import { OfferContentEditorModal } from '../components/offers/OfferContentEditorModal';
 import { SendIndividualOfferModal } from '../components/offers/SendIndividualOfferModal';
-import { sanitizeOfferFilename, type Candidate } from '../types/kalvi40';
+import { formatDateDDMMYYYY, sanitizeOfferFilename, type Candidate } from '../types/kalvi40';
 import type { NavPageId } from '../components/layout/Sidebar';
 
 interface CandidatesPageProps {
@@ -115,7 +115,7 @@ export function CandidatesPage({ openAddOnMount = false, onNavigate }: Candidate
       district: c.district,
       phone: c.phone,
       email: c.email,
-      joining_date: c.joining_date,
+      joining_date: formatDateDDMMYYYY(c.joining_date),
     });
     setFormOpen(true);
   }
@@ -446,7 +446,7 @@ export function CandidatesPage({ openAddOnMount = false, onNavigate }: Candidate
                     <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{c.district}</td>
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-700 whitespace-nowrap">{c.phone || '-'}</td>
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-700 whitespace-nowrap">{c.email}</td>
-                    <td className="py-3 px-4 font-mono tabular-nums text-slate-700 whitespace-nowrap">{c.joining_date}</td>
+                    <td className="py-3 px-4 font-mono tabular-nums text-slate-700 whitespace-nowrap">{formatDateDDMMYYYY(c.joining_date) || '—'}</td>
                     <td className="py-3 px-4">
                       <PdfStatusText generated={c.offer_generated} />
                     </td>
@@ -650,6 +650,11 @@ export function CandidatesPage({ openAddOnMount = false, onNavigate }: Candidate
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-[#10243A] mb-1">Joining Date</label>
+                  {editingCandidate && !formatDateDDMMYYYY(editingCandidate.joining_date) && !formState.joining_date && (
+                    <p className="mb-1 text-[11px] text-amber-700">
+                      This record has a missing or invalid saved date. Enter the correct joining date before saving.
+                    </p>
+                  )}
                   <input
                     type="date"
                     required

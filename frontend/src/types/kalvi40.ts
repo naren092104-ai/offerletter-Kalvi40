@@ -220,23 +220,28 @@ export function sanitizeOfferFilename(candidateName: string): string {
 export function formatDateDDMMYYYY(rawDate: string): string {
   const trimmed = (rawDate || '').trim();
   if (!trimmed) return '';
-  if (/^\d{2}\.\d{2}\.\d{4}$/.test(trimmed)) return trimmed;
+
+  const formatParts = (dayValue: string, monthValue: string, yearValue: string): string => {
+    const day = Number(dayValue);
+    const month = Number(monthValue);
+    const year = Number(yearValue);
+    if (!Number.isInteger(year) || year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1) return '';
+    const daysInMonth = new Date(year, month, 0).getDate();
+    if (day > daysInMonth) return '';
+    return `${String(day).padStart(2, '0')}.${String(month).padStart(2, '0')}.${String(year).padStart(4, '0')}`;
+  };
+
+  const dottedMatch = trimmed.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (dottedMatch) return formatParts(dottedMatch[1], dottedMatch[2], dottedMatch[3]);
   const isoMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (isoMatch) return `${isoMatch[3]}.${isoMatch[2]}.${isoMatch[1]}`;
+  if (isoMatch) return formatParts(isoMatch[3], isoMatch[2], isoMatch[1]);
   const slashMatch = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
-  if (slashMatch) {
-    const d = slashMatch[1].padStart(2, '0');
-    const m = slashMatch[2].padStart(2, '0');
-    return `${d}.${m}.${slashMatch[3]}`;
-  }
+  if (slashMatch) return formatParts(slashMatch[1], slashMatch[2], slashMatch[3]);
   const parsed = new Date(trimmed);
   if (!Number.isNaN(parsed.getTime())) {
-    const d = String(parsed.getDate()).padStart(2, '0');
-    const m = String(parsed.getMonth() + 1).padStart(2, '0');
-    const y = parsed.getFullYear();
-    return `${d}.${m}.${y}`;
+    return formatParts(String(parsed.getDate()), String(parsed.getMonth() + 1), String(parsed.getFullYear()));
   }
-  return trimmed;
+  return '';
 }
 
 export const DEFAULT_OFFER_LETTER_BODY = `With utmost happiness, we, the Kalvi40 Team, would like to place you on contract as our **TEACHING COORDINATOR** for the period from **{{joining_date}}** to **{{contract_end_date}}.**

@@ -11,6 +11,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { mapCandidateImportHeaders, type CandidateImportField } from '../lib/bulkImportMapping';
 import { useToast } from '../components/ui/Toast';
 import { formatDateDDMMYYYY } from '../types/kalvi40';
 import type { NavPageId } from '../components/layout/Sidebar';
@@ -19,20 +20,16 @@ interface BulkImportPageProps {
   onNavigate: (page: NavPageId) => void;
 }
 
-type TargetField = 'candidate_name' | 'school_name' | 'location' | 'district' | 'phone' | 'email' | 'joining_date';
+type TargetField = CandidateImportField;
 
-const TARGET_FIELDS: Array<{ key: TargetField; label: string; aliases: string[] }> = [
-  { key: 'candidate_name', label: 'Candidate Name', aliases: ['candidate name', 'name', 'candidate', 'full name'] },
-  {
-    key: 'school_name',
-    label: 'School Name',
-    aliases: ['school name', 'school', 'schools', 'school names', 'institution', 'school/college', 'center', 'centre'],
-  },
-  { key: 'location', label: 'Location', aliases: ['location', 'village', 'town', 'city', 'place', 'address'] },
-  { key: 'district', label: 'District', aliases: ['district', 'dist'] },
-  { key: 'phone', label: 'Mobile Number', aliases: ['phone', 'phone number', 'mobile', 'mobile number', 'contact', 'telephone'] },
-  { key: 'email', label: 'Email', aliases: ['email', 'email address', 'email id', 'mail'] },
-  { key: 'joining_date', label: 'Joining Date', aliases: ['joining date', 'join date', 'date', 'start date', 'doj'] },
+const TARGET_FIELDS: Array<{ key: TargetField; label: string }> = [
+  { key: 'candidate_name', label: 'Candidate Name' },
+  { key: 'school_name', label: 'School Name' },
+  { key: 'location', label: 'Location' },
+  { key: 'district', label: 'District' },
+  { key: 'phone', label: 'Mobile Number' },
+  { key: 'email', label: 'Email' },
+  { key: 'joining_date', label: 'Joining Date' },
 ];
 
 interface ParsedRow {
@@ -136,23 +133,7 @@ export function BulkImportPage({ onNavigate }: BulkImportPageProps) {
       }
 
       const headers = Object.keys(rows[0]);
-      const autoMap: Record<TargetField, string> = {
-        candidate_name: '',
-        school_name: '',
-        location: '',
-        district: '',
-        phone: '',
-        email: '',
-        joining_date: '',
-      };
-
-      for (const tf of TARGET_FIELDS) {
-        const matched = headers.find((h) => {
-          const norm = h.toLowerCase().replace(/[_-]+/g, ' ').trim();
-          return tf.aliases.some((alias) => norm === alias || norm.includes(alias));
-        });
-        if (matched) autoMap[tf.key] = matched;
-      }
+      const autoMap = mapCandidateImportHeaders(headers);
 
       // Fetch existing DB emails to flag duplicates accurately
       const dbRes = await apiRequest<{ items: Array<{ email: string }> }>('/api/candidates?all=true');
