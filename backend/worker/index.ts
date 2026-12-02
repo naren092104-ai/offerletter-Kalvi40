@@ -468,9 +468,7 @@ async function getSmtpConfig(settings: Map<string, string>, env: Env): Promise<S
     password,
     senderName: settings.get('sender_name') || 'BumbleB Trust - Kalvi40',
     senderEmail,
-    replyTo: settings.get('reply_to') && settings.get('reply_to') !== 'prem@bumbleb.org.in'
-      ? settings.get('reply_to')!
-      : env.SMTP_REPLY_TO || 'sankareswari@bumbleb.org.in',
+    replyTo: env.SMTP_REPLY_TO?.trim() || settings.get('reply_to')?.trim() || 'sankareswari@bumbleb.org.in',
   };
 }
 
@@ -553,9 +551,7 @@ function publicEmailConfig(settings: Map<string, string>, env: Env) {
     email_provider: 'smtp',
     sender_name: settings.get('sender_name') || 'BumbleB Trust - Kalvi40',
     sender_email: senderEmail,
-    reply_to: settings.get('reply_to') && settings.get('reply_to') !== 'prem@bumbleb.org.in'
-      ? settings.get('reply_to')
-      : env.SMTP_REPLY_TO || 'sankareswari@bumbleb.org.in',
+    reply_to: env.SMTP_REPLY_TO?.trim() || settings.get('reply_to')?.trim() || 'sankareswari@bumbleb.org.in',
     smtp_host: host,
     smtp_port: env.SMTP_PORT || settings.get('smtp_port') || '587',
     smtp_user: username,

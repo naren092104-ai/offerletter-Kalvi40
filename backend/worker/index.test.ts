@@ -14,7 +14,10 @@ const seed = () => ({
   campaigns: [{ id: 5, batch_code: 'BATCH-TEST', name: 'Test Campaign', subject: 'Subject', body: 'Body', cc_emails: [], total_count: 1, valid_count: 1, sent_count: 1, failed_count: 0, pending_count: 0, status: 'completed', created_by: 'admin@example.test', created_at: '2026-01-01T00:00:00Z' }],
   cc_recipients: [{ id: 2, email: 'cc@example.test', label: 'Test CC', enabled: true, is_default: true }],
   email_templates: [{ id: 1, name: 'Master', subject: 'Offer', body: 'Hello {{candidate_name}}', is_master: true, updated_by: 'admin@example.test', updated_at: '2026-01-01T00:00:00Z' }],
-  system_settings: [{ key: 'organization_name', value: 'BumbleB Trust' }],
+  system_settings: [
+    { key: 'organization_name', value: 'BumbleB Trust' },
+    { key: 'reply_to', value: 'narendhardan@gmail.com' },
+  ],
 });
 
 type Tables = ReturnType<typeof seed>;
@@ -127,6 +130,7 @@ const env: Env = {
   SUPABASE_PUBLISHABLE_KEY: 'test-only-publishable-key',
   SUPABASE_STORAGE_BUCKET: 'offer-letters',
   ALLOWED_ORIGIN: 'https://app.example.test',
+  SMTP_REPLY_TO: 'sankareswari@bumbleb.org.in',
 };
 
 async function call(path: string, method = 'GET', token?: string, body?: unknown) {
